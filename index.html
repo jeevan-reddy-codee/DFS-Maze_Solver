@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maze Solver Using DFS</title>
+
+<style>
+    *{
+        margin:0;
+        padding:0;
+        box-sizing:border-box;
+        font-family:Arial, sans-serif;
+    }
+
+    body{
+        background:#0f172a;
+        color:white;
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        min-height:100vh;
+        padding:20px;
+    }
+
+    h1{
+        margin-bottom:20px;
+        text-align:center;
+    }
+
+    .controls{
+        display:flex;
+        flex-wrap:wrap;
+        gap:10px;
+        justify-content:center;
+        margin-bottom:20px;
+    }
+
+    button{
+        padding:10px 18px;
+        border:none;
+        border-radius:8px;
+        cursor:pointer;
+        font-size:15px;
+        font-weight:bold;
+        transition:0.3s;
+    }
+
+    button:hover{
+        transform:scale(1.05);
+    }
+
+    .maze-btn{
+        background:#2563eb;
+        color:white;
+    }
+
+    .solve-btn{
+        background:#16a34a;
+        color:white;
+    }
+
+    .reset-btn{
+        background:#dc2626;
+        color:white;
+    }
+
+    #maze{
+        display:grid;
+        gap:3px;
+        margin-top:10px;
+    }
+
+    .cell{
+        width:40px;
+        height:40px;
+        border-radius:5px;
+        transition:0.2s;
+    }
+
+    .wall{
+        background:black;
+    }
+
+    .path{
+        background:white;
+    }
+
+    .start{
+        background:#facc15;
+    }
+
+    .end{
+        background:#9333ea;
+    }
+
+    .visited{
+        background:#3b82f6;
+    }
+
+    .backtrack{
+        background:#ef4444;
+    }
+
+    .final{
+        background:#22c55e;
+    }
+
+    .info{
+        margin-top:20px;
+        text-align:center;
+        line-height:1.8;
+    }
+
+    .legend{
+        display:flex;
+        gap:15px;
+        flex-wrap:wrap;
+        justify-content:center;
+        margin-top:15px;
+    }
+
+    .legend div{
+        display:flex;
+        align-items:center;
+        gap:5px;
+    }
+
+    .box{
+        width:18px;
+        height:18px;
+        border-radius:4px;
+    }
+</style>
+</head>
+
+<body>
+
+<h1>🧩 Maze Solver Using DFS</h1>
+
+<div class="controls">
+    <button class="maze-btn" onclick="loadMaze(0)">Maze 1</button>
+    <button class="maze-btn" onclick="loadMaze(1)">Maze 2</button>
+    <button class="maze-btn" onclick="loadMaze(2)">Maze 3</button>
+    <button class="maze-btn" onclick="loadMaze(3)">Maze 4</button>
+    <button class="maze-btn" onclick="loadMaze(4)">Maze 5</button>
+
+    <button class="solve-btn" onclick="startDFS()">Solve Using DFS</button>
+    <button class="reset-btn" onclick="resetMaze()">Reset</button>
+</div>
+
+<div id="maze"></div>
+
+<div class="info">
+    <h3 id="status">Select a maze and solve it.</h3>
+    <h3 id="time"></h3>
+    <h3 id="visitedCount"></h3>
+
+    <div class="legend">
+        <div><span class="box" style="background:#facc15"></span> Start</div>
+        <div><span class="box" style="background:#9333ea"></span> End</div>
+        <div><span class="box" style="background:#3b82f6"></span> Exploring</div>
+        <div><span class="box" style="background:#ef4444"></span> Backtracking</div>
+        <div><span class="box" style="background:#22c55e"></span> Final Path</div>
+    </div>
+</div>
+
+<script>
+
+const mazes = [
+
+[
+[1,1,1,0,1],
+[0,0,1,0,1],
+[1,1,1,1,1],
+[1,0,0,0,1],
+[1,1,1,0,1]
+],
+
+[
+[1,1,0,1,1],
+[1,0,0,1,0],
+[1,1,1,1,1],
+[0,0,1,0,1],
+[1,1,1,1,1]
+],
+
+[
+[1,0,1,1,1],
+[1,0,1,0,1],
+[1,1,1,0,1],
+[0,0,1,1,1],
+[1,1,1,0,1]
+],
+
+[
+[1,1,1,1,0],
+[0,0,0,1,0],
+[1,1,1,1,1],
+[1,0,0,0,1],
+[1,1,1,1,1]
+],
+
+[
+[1,1,0,1,1],
+[1,1,0,1,0],
+[0,1,1,1,1],
+[0,0,0,1,0],
+[1,1,1,1,1]
+]
+
+];
+
+let maze = [];
+let visited = [];
+let path = [];
+let rows, cols;
+let nodesVisited = 0;
+
+const dx = [1,0,-1,0];
+const dy = [0,1,0,-1];
+
+function sleep(ms){
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function loadMaze(index){
+
+    maze = JSON.parse(JSON.stringify(mazes[index]));
+
+    rows = maze.length;
+    cols = maze[0].length;
+
+    visited = Array.from({length:rows},()=>Array(cols).fill(false));
+    path = Array.from({length:rows},()=>Array(cols).fill(false));
+
+    nodesVisited = 0;
+
+    renderMaze();
+
+    document.getElementById("status").innerText = "Maze Loaded.";
+    document.getElementById("time").innerText = "";
+    document.getElementById("visitedCount").innerText = "";
+}
+
+function renderMaze(){
+
+    const mazeDiv = document.getElementById("maze");
+
+    mazeDiv.style.gridTemplateColumns = `repeat(${cols}, 40px)`;
+
+    mazeDiv.innerHTML = "";
+
+    for(let i=0;i<rows;i++){
+
+        for(let j=0;j<cols;j++){
+
+            const cell = document.createElement("div");
+
+            cell.id = `cell-${i}-${j}`;
+            cell.classList.add("cell");
+
+            if(i===0 && j===0)
+                cell.classList.add("start");
+
+            else if(i===rows-1 && j===cols-1)
+                cell.classList.add("end");
+
+            else if(maze[i][j]===0)
+                cell.classList.add("wall");
+
+            else
+                cell.classList.add("path");
+
+            mazeDiv.appendChild(cell);
+        }
+    }
+}
+
+function isSafe(x,y){
+
+    return(
+        x>=0 &&
+        x<rows &&
+        y>=0 &&
+        y<cols &&
+        maze[x][y]===1 &&
+        !visited[x][y]
+    );
+}
+
+async function dfs(x,y){
+
+    if(x===rows-1 && y===cols-1){
+
+        path[x][y] = 1;
+
+        document.getElementById(`cell-${x}-${y}`)
+        .classList.add("final");
+
+        return true;
+    }
+
+    visited[x][y] = true;
+    path[x][y] = 1;
+
+    nodesVisited++;
+
+    document.getElementById("visitedCount")
+    .innerText = `Visited Nodes: ${nodesVisited}`;
+
+    const cell = document.getElementById(`cell-${x}-${y}`);
+
+    if(!(x===0 && y===0))
+        cell.classList.add("visited");
+
+    await sleep(180);
+
+    for(let i=0;i<4;i++){
+
+        const nx = x + dx[i];
+        const ny = y + dy[i];
+
+        if(isSafe(nx,ny)){
+
+            if(await dfs(nx,ny)){
+
+                if(!(x===0 && y===0))
+                    cell.classList.add("final");
+
+                return true;
+            }
+        }
+    }
+
+    path[x][y] = 0;
+
+    if(!(x===0 && y===0))
+        cell.classList.add("backtrack");
+
+    await sleep(120);
+
+    return false;
+}
+
+async function startDFS(){
+
+    visited = Array.from({length:rows},()=>Array(cols).fill(false));
+
+    path = Array.from({length:rows},()=>Array(cols).fill(false));
+
+    nodesVisited = 0;
+
+    renderMaze();
+
+    document.getElementById("status")
+    .innerText = "Solving maze using DFS...";
+
+    const start = performance.now();
+
+    const found = await dfs(0,0);
+
+    const end = performance.now();
+
+    const totalTime = ((end-start)/1000).toFixed(3);
+
+    if(found){
+
+        document.getElementById("status")
+        .innerText = "✅ Path Found Using DFS";
+
+    }else{
+
+        document.getElementById("status")
+        .innerText = "❌ No Path Found";
+    }
+
+    document.getElementById("time")
+    .innerText = `Time Taken: ${totalTime} sec`;
+}
+
+function resetMaze(){
+    renderMaze();
+
+    document.getElementById("status")
+    .innerText = "Maze Reset.";
+
+    document.getElementById("time").innerText = "";
+
+    document.getElementById("visitedCount").innerText = "";
+}
+
+loadMaze(0);
+
+</script>
+
+</body>
+</html>
